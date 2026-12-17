@@ -1,0 +1,59 @@
+/* eslint-disable @next/next/no-img-element */
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { requireMe, headshotUrl, initials, type Profile } from "@/lib/me";
+import { saveDetails } from "../actions";
+import { MyDates } from "./dates";
+
+export default async function Person({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const me = await requireMe();
+  const { data: p } = await me.supabase.from("profiles").select("*").eq("id", id).maybeSingle<Profile>();
+  if (!p) notFound();
+  const isSelf = me.user.id === id;
+  const canEdit = isSelf || me.profile.is_admin;
+  const [{ data: priv }, { data: days }] = canEdit
+    ? await Promise.all([
+        me.supabase.from("profile_private").select("*").eq("id", id).maybeSingle(),
+        isSelf ? me.supabase.from("blocked_dates").select("day").eq("user_id", id) : Promise.resolve({ data: null }),
+      ])
+    : [{ data: null }, { data: null }];
+  const url = headshotUrl(p.headshot_path);
+
+  return (
+    <>
+      <Link className="back" href="/team">← Team</Link>
+      <div className="pd">
+        <div className="ph">{url ? <img src={url} alt="" /> : initials(p.full_name || p.email)}</div>
+        <div style={{ display: "grid", gap: 18 }}>
+          <div>
+            <h1>{p.full_name || p.email}</h1>
+            {p.role_title && <span className="pill" style={{ marginTop: 10 }}>{p.role_title}</span>}
+          </div>
+          {canEdit && (
+            <form action={saveDetails.bind(null, id)} className="card">
+              <h2>Details</h2>
+              <div className="g2f">
+                <label>Full name<input name="full_name" defaultValue={p.full_name} /></label>
+                <label>Role<input name="role_title" defaultValue={p.role_title} /></label>
+                <label>Email<input value={p.email} readOnly /></label>
+                <label>Phone<input name="phone" type="tel" defaultValue={priv?.phone || ""} /></label>
+                <label>Birthday<input name="birthday" type="date" defaultValue={priv?.birthday || ""} /></label>
+                <label>City<input name="city" defaultValue={p.city || ""} /></label>
+                <label>Home airport<input name="home_airport" defaultValue={p.home_airport || ""} placeholder="HSV" /></label>
+                <label>Allergies<input name="allergies" defaultValue={priv?.allergies || ""} /></label>
+              </div>
+              <label>Address<input name="address" defaultValue={priv?.address || ""} /></label>
+              <label>Emergency contact<input name="emergency_contact" defaultValue={priv?.emergency_contact || ""} /></label>
+              {me.profile.is_admin && !isSelf && (
+                <label style={{ display: "flex", gap: 10, alignItems: "center" }}><input type="checkbox" name="is_admin" defaultChecked={p.is_admin} style={{ width: 20, minHeight: 0 }} /> Admin</label>
+              )}
+              <button className="btn b-ol" style={{ justifySelf: "start" }}>Save</button>
+            </form>
+          )}
+          {isSelf && <MyDates initial={(days || []).map((d: { day: string }) => d.day)} />}
+        </div>
+      </div>
+    </>
+  );
+}
