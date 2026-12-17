@@ -5,7 +5,7 @@ import { createInvite } from "@/lib/invite";
 // One-time setup helper for creating the first accounts. Disabled unless BOOTSTRAP_TOKEN is set in Vercel.
 export async function GET(req: NextRequest) {
   const secret = process.env.BOOTSTRAP_TOKEN;
-  const given = req.nextUrl.searchParams.get("token") || "";
+  const given = req.headers.get("x-bootstrap-token") || "";
   if (!secret || given.length !== secret.length || !timingSafeEqual(Buffer.from(given), Buffer.from(secret)))
     return new NextResponse("Not found", { status: 404 });
   const q = req.nextUrl.searchParams;
