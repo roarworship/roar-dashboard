@@ -1,0 +1,4 @@
+:root{--cream:#f4e8e1;--ink:#1f0800}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:linear-gradient(170deg,#2e1a0e,var(--ink) 70%);color:var(--cream);font:16px/1.55 system-ui,sans-serif}
