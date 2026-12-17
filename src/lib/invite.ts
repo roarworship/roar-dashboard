@@ -29,10 +29,16 @@ export async function createInvite(input: { email: string; fullName: string; rol
   const { data: created, error } = await db.auth.admin.createUser({ email, email_confirm: true });
   if (error) throw new Error(error.message.includes("already") ? "That email already has an account." : error.message);
   const id = created.user.id;
-  const p = await db.from("profiles").insert({ id, email, full_name: input.fullName.trim(), role_title: input.role.trim(), is_admin: input.isAdmin });
-  if (p.error) throw p.error;
-  await db.from("onboarding").insert({ id, invited_by: input.invitedBy });
-  await db.from("profile_private").insert({ id });
+  try {
+    const p = await db.from("profiles").insert({ id, email, full_name: input.fullName.trim(), role_title: input.role.trim(), is_admin: input.isAdmin });
+    if (p.error) throw new Error(p.error.message);
+    const o = await db.from("onboarding").insert({ id, invited_by: input.invitedBy });
+    if (o.error) throw new Error(o.error.message);
+    await db.from("profile_private").insert({ id });
+  } catch (e) {
+    await db.auth.admin.deleteUser(id); // roll back so the invite can be retried
+    throw e;
+  }
   const link = await issueLink(id);
   const sent = await sendInviteEmail(email, input.fullName, link);
   return { id, link, sent };
