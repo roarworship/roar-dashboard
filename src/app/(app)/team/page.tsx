@@ -42,7 +42,7 @@ export default async function Team() {
           {pending.map(({ p, o, s }) => (
             <div className="prow" key={p.id}>
               <Avatar p={p} size={44} />
-              <div><b>{p.full_name || p.email}</b>{!o.opened_at && <span className="mut">{ago(o.invited_at)}</span>}</div>
+              <div><Link href={`/team/${p.id}`} style={{ textDecoration: "none" }}><b>{p.full_name || p.email}</b></Link>{!o.opened_at && <span className="mut">{ago(o.invited_at)}</span>}</div>
               <div className="stp">{[0, 1, 2, 3].map((i) => <i key={i} className={i < s ? "d" : ""} />)}<em>{o.opened_at ? LABEL[s] : "Not opened"}</em></div>
               {s < 2 ? <ResendButton id={p.id} label={o.opened_at ? "New Link" : "Resend"} /> : <span />}
             </div>

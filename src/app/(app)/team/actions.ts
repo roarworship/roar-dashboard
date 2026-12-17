@@ -50,3 +50,12 @@ export async function saveMyDates(days: string[]) {
   revalidatePath(`/team/${me.user.id}`);
   revalidatePath("/team/availability");
 }
+
+export async function removePerson(userId: string) {
+  const me = await requireAdmin();
+  if (userId === me.user.id) return;
+  await admin().auth.admin.deleteUser(userId); // cascades to profile, details, dates, tasks
+  revalidatePath("/team");
+  const { redirect } = await import("next/navigation");
+  redirect("/team");
+}

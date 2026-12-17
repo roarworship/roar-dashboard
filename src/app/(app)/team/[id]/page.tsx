@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireMe, headshotUrl, initials, type Profile } from "@/lib/me";
-import { saveDetails } from "../actions";
+import { saveDetails, removePerson } from "../actions";
 import { MyDates } from "./dates";
 
 export default async function Person({ params }: { params: Promise<{ id: string }> }) {
@@ -50,6 +50,11 @@ export default async function Person({ params }: { params: Promise<{ id: string 
               )}
               <button className="btn b-ol" style={{ justifySelf: "start" }}>Save</button>
             </form>
+          )}
+          {me.profile.is_admin && !isSelf && (
+            <details className="more"><summary>Remove from Team</summary>
+              <form action={removePerson.bind(null, id)} style={{ marginTop: 10 }}><p className="mut" style={{ marginBottom: 10 }}>This deletes {p.full_name.split(" ")[0] || "their"} account and details. It can&apos;t be undone.</p><button className="btn b-sa">Yes, Remove</button></form>
+            </details>
           )}
           {isSelf && <MyDates initial={(days || []).map((d: { day: string }) => d.day)} />}
         </div>
