@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireMe, firstName } from "@/lib/me";
 import { teamList, announcements, shortDate } from "@/lib/data";
+import { eventImg, eventDate } from "@/lib/events";
 import { addTask, completeTask, ackAnnouncement } from "./actions";
 
 type Task = { id: string; title: string; assignee: string; created_by: string; due_on: string | null; link: string | null };
@@ -16,19 +17,22 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
   const sb = me.supabase;
   const isAdmin = me.profile.is_admin;
   const page = Math.max(0, Number((await searchParams).p || 0));
-  const today = new Date().toISOString().slice(0, 10);
 
-  const [team, anns, { data: tasks }, { data: setup }, { data: nextEv }] = await Promise.all([
+  const [team, anns, { data: tasks }, { data: setup }, { data: nextEv }, { data: dated }, { data: myRsvps }] = await Promise.all([
     teamList(sb),
     announcements(sb, 3),
     sb.from("tasks").select("*").eq("assignee", me.user.id).is("done_at", null).order("due_on", { ascending: true, nullsFirst: false }).order("created_at"),
     isAdmin ? sb.from("onboarding").select("id, dates_done_at") : Promise.resolve({ data: null }),
-    sb.from("events").select("*").gte("starts_on", today).order("starts_on").limit(1).maybeSingle(),
+    sb.from("events").select("*").eq("status", "upcoming").order("starts_on", { ascending: true, nullsFirst: false }).limit(1).maybeSingle(),
+    isAdmin ? Promise.resolve({ data: null }) : sb.from("events").select("id, name, city").eq("status", "upcoming").not("starts_on", "is", null),
+    isAdmin ? Promise.resolve({ data: null }) : sb.from("event_rsvps").select("event_id").eq("user_id", me.user.id),
   ]);
 
   const items: { key: string; title: string; href?: string; id?: string }[] = [];
   const settingUp = (setup || []).filter((o) => !o.dates_done_at).length;
   if (isAdmin && settingUp) items.push({ key: "setup", title: `${settingUp} ${settingUp > 1 ? "people are" : "person is"} still setting up`, href: "/team" });
+  const answered = new Set((myRsvps || []).map((r) => r.event_id));
+  for (const e of dated || []) if (!answered.has(e.id)) items.push({ key: "rsvp" + e.id, title: `Can you make ${e.city?.split(",")[0] || e.name}?`, href: `/events/${e.id}` });
   for (const t of (tasks || []) as Task[]) items.push({ key: t.id, id: t.id, title: t.title, href: t.link || undefined });
   const pages = Math.max(1, Math.ceil(items.length / PER));
   const shown = items.slice(page * PER, page * PER + PER);
@@ -99,9 +103,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
         {nextEv && (
           <>
             <p className="eb" style={{ marginTop: 30 }}>Next Event</p>
-            <div className="nxe" style={{ backgroundImage: "linear-gradient(90deg,rgba(31,8,0,.85),rgba(31,8,0,.15)),url(/img/ev-group.jpg)" }}>
-              <span><b>{nextEv.name}</b><small>{shortDate(nextEv.starts_on + "T12:00")}{nextEv.city ? ` · ${nextEv.city}` : ""}</small></span>
-            </div>
+            <Link className="nxe" href={`/events/${nextEv.id}`} style={{ backgroundImage: `linear-gradient(90deg,rgba(31,8,0,.85),rgba(31,8,0,.15)),url(${eventImg(nextEv)})` }}>
+              <span><b>{nextEv.name}</b><small>{eventDate(nextEv)}{nextEv.city ? ` · ${nextEv.city}` : ""}</small></span><span aria-hidden="true">→</span>
+            </Link>
           </>
         )}
       </div>
