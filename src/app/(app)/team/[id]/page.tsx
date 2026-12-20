@@ -4,6 +4,9 @@ import { notFound } from "next/navigation";
 import { requireMe, headshotUrl, initials, type Profile } from "@/lib/me";
 import { saveDetails, removePerson } from "../actions";
 import { MyDates } from "./dates";
+import { Upload } from "@/components/upload";
+import { FileList } from "@/components/file-row";
+import type { FileRow } from "@/lib/files";
 
 export default async function Person({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -19,6 +22,7 @@ export default async function Person({ params }: { params: Promise<{ id: string 
       ])
     : [{ data: null }, { data: null }];
   const url = headshotUrl(p.headshot_path);
+  const { data: hr } = me.profile.is_admin ? await me.supabase.from("files").select("*").eq("person_id", id).order("created_at", { ascending: false }) : { data: null };
 
   return (
     <>
@@ -50,6 +54,15 @@ export default async function Person({ params }: { params: Promise<{ id: string 
               )}
               <button className="btn b-ol" style={{ justifySelf: "start" }}>Save</button>
             </form>
+          )}
+          {me.profile.is_admin && (
+            <div className="card lcard">
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 0" }}>
+                <h2 style={{ margin: 0 }}>Files</h2>
+                <Upload folder="HR & Legal" personId={id} label="Add File" btn="btn b-ln" />
+              </div>
+              {hr?.length ? <FileList files={hr as FileRow[]} admin /> : <p className="mut" style={{ paddingBottom: 14 }}>Team agreement, W-9, stipend records and emergency contact go here.</p>}
+            </div>
           )}
           {me.profile.is_admin && !isSelf && (
             <details className="more"><summary>Remove from Team</summary>

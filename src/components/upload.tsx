@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { registerFile } from "@/app/(app)/library/actions";
 import { FOLDERS, SLUG, SUBGROUPS, type Folder } from "@/lib/files";
 
-export function Upload({ folder, subgroup, eventId, label = "Upload" }: { folder?: Folder; subgroup?: string; eventId?: string; label?: string }) {
+export function Upload({ folder, subgroup, eventId, personId, label = "Upload", btn = "btn b-ol" }: { folder?: Folder; subgroup?: string; eventId?: string; personId?: string; label?: string; btn?: string }) {
   const [open, setOpen] = useState(false);
   const [f, setF] = useState<Folder>(folder || "Team");
   const [busy, setBusy] = useState(false);
@@ -20,14 +20,14 @@ export function Upload({ folder, subgroup, eventId, label = "Upload" }: { folder
     const title = String(form.get("title") || "").trim();
     try {
       if (link) {
-        const r = await registerFile({ title: title || link, folder: f, subgroup: sub, eventId, url: link });
+        const r = await registerFile({ title: title || link, folder: f, subgroup: sub, eventId, personId, url: link });
         if (r) throw new Error(r);
       }
       for (const file of picked) {
         const path = `${SLUG[f]}/${crypto.randomUUID()}-${file.name.replace(/[^\w.\-]+/g, "_")}`;
         const { error } = await createClient().storage.from("library").upload(path, file, { contentType: file.type || undefined });
         if (error) throw new Error("Upload failed. Try again.");
-        const r = await registerFile({ title: picked.length === 1 && title ? title : file.name, folder: f, subgroup: sub, eventId, path, mime: file.type, size: file.size });
+        const r = await registerFile({ title: picked.length === 1 && title ? title : file.name, folder: f, subgroup: sub, eventId, personId, path, mime: file.type, size: file.size });
         if (r) throw new Error(r);
       }
       if (!link && !picked.length) throw new Error("Choose a file or paste a link.");
@@ -37,7 +37,7 @@ export function Upload({ folder, subgroup, eventId, label = "Upload" }: { folder
   };
   return (
     <>
-      <button className="btn b-ol" onClick={() => setOpen(true)}>{label}</button>
+      <button className={btn} onClick={() => setOpen(true)}>{label}</button>
       {open && (
         <div className="modal on" onClick={(e) => e.target === e.currentTarget && !busy && setOpen(false)}>
           <form action={submit} className="card" style={{ display: "grid", gap: 12 }}>

@@ -41,3 +41,20 @@ export async function deleteAnnouncement(id: string) {
   revalidatePath("/");
   revalidatePath("/updates");
 }
+
+export async function askQuestion(form: FormData) {
+  const me = await requireMe();
+  const body = String(form.get("body") || "").trim();
+  if (!body) return;
+  await me.supabase.from("questions").insert({ body, category: String(form.get("category") || "General"), author: me.user.id });
+  revalidatePath("/updates");
+}
+export async function answerQuestion(qid: string, form: FormData) {
+  const me = await requireMe();
+  const body = String(form.get("body") || "").trim();
+  if (!body) return;
+  await me.supabase.from("answers").insert({ question_id: qid, body, author: me.user.id });
+  revalidatePath("/updates");
+}
+export async function deleteQuestion(id: string) { const me = await requireMe(); await me.supabase.from("questions").delete().eq("id", id); revalidatePath("/updates"); }
+export async function deleteAnswer(id: string) { const me = await requireMe(); await me.supabase.from("answers").delete().eq("id", id); revalidatePath("/updates"); }

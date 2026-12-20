@@ -18,7 +18,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
   const isAdmin = me.profile.is_admin;
   const page = Math.max(0, Number((await searchParams).p || 0));
 
-  const [team, anns, { data: tasks }, { data: setup }, { data: nextEv }, { data: dated }, { data: myRsvps }] = await Promise.all([
+  const [team, anns, { data: tasks }, { data: setup }, { data: nextEv }, { data: dated }, { data: myRsvps }, { data: calls }, { data: newLeads }, { data: datedAll }] = await Promise.all([
     teamList(sb),
     announcements(sb, 3),
     sb.from("tasks").select("*").eq("assignee", me.user.id).is("done_at", null).order("due_on", { ascending: true, nullsFirst: false }).order("created_at"),
@@ -26,11 +26,21 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
     sb.from("events").select("*").eq("status", "upcoming").order("starts_on", { ascending: true, nullsFirst: false }).limit(1).maybeSingle(),
     isAdmin ? Promise.resolve({ data: null }) : sb.from("events").select("id, name, city").eq("status", "upcoming").not("starts_on", "is", null),
     isAdmin ? Promise.resolve({ data: null }) : sb.from("event_rsvps").select("event_id").eq("user_id", me.user.id),
+    sb.from("prayer_requests").select("id, name").eq("assignee", me.user.id).eq("wants_call", true).eq("status", "To Call"),
+    isAdmin ? sb.from("inquiries").select("id, org, stage").in("stage", ["Inquiry"]) : Promise.resolve({ data: null }),
+    isAdmin ? sb.from("events").select("id, name, starts_on, kind").eq("status", "upcoming").not("starts_on", "is", null) : Promise.resolve({ data: null }),
   ]);
 
   const items: { key: string; title: string; href?: string; id?: string }[] = [];
   const settingUp = (setup || []).filter((o) => !o.dates_done_at).length;
   if (isAdmin && settingUp) items.push({ key: "setup", title: `${settingUp} ${settingUp > 1 ? "people are" : "person is"} still setting up`, href: "/team" });
+  for (const c of calls || []) items.push({ key: "call" + c.id, title: `Call ${c.name.split(" ")[0]} to pray`, href: "/community" });
+  if (newLeads?.length) items.push({ key: "leads", title: `${newLeads.length} new ${newLeads.length > 1 ? "inquiries" : "inquiry"} to review`, href: "/pipeline" });
+  const full = ((datedAll || []) as { id: string; name: string; starts_on: string; kind: string | null }[]).filter((e) => !e.kind || /full/i.test(e.kind)).sort((a, b) => a.starts_on.localeCompare(b.starts_on));
+  for (let i = 1; i < full.length; i++) {
+    const gap = (new Date(full[i].starts_on).getTime() - new Date(full[i - 1].starts_on).getTime()) / 864e5;
+    if (gap < 42) { items.push({ key: "promo" + full[i].id, title: `${full[i - 1].name} and ${full[i].name} are under 6 weeks apart. Stagger the promo?`, href: `/events/${full[i].id}?tab=promo` }); break; }
+  }
   const answered = new Set((myRsvps || []).map((r) => r.event_id));
   for (const e of dated || []) if (!answered.has(e.id)) items.push({ key: "rsvp" + e.id, title: `Can you make ${e.city?.split(",")[0] || e.name}?`, href: `/events/${e.id}` });
   for (const t of (tasks || []) as Task[]) items.push({ key: t.id, id: t.id, title: t.title, href: t.link || undefined });

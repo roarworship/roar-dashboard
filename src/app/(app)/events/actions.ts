@@ -59,3 +59,48 @@ export async function rsvp(eventId: string, answer: "Yes" | "Maybe" | "No") {
   await me.supabase.from("event_rsvps").upsert({ event_id: eventId, user_id: me.user.id, answer, updated_at: new Date().toISOString() });
   done(eventId);
 }
+
+export async function saveTravel(eventId: string, userId: string, form: FormData) {
+  const me = await requireAdmin();
+  const mode = s(form, "mode");
+  await me.supabase.from("event_travel").upsert({
+    event_id: eventId, user_id: userId, origin: s(form, "origin"), mode: mode === "Drive" || mode === "Local" ? mode : "Fly",
+    arrive: s(form, "arrive"), depart: s(form, "depart"), ticket_url: s(form, "ticket_url"), notes: s(form, "notes"),
+  }, { onConflict: "event_id,user_id" });
+  done(eventId);
+}
+
+export async function togglePromo(eventId: string, key: string) {
+  const me = await requireAdmin();
+  const { data } = await me.supabase.from("events").select("promo").eq("id", eventId).single();
+  const promo = (data?.promo || {}) as { done?: Record<string, boolean>; ambassadors?: string };
+  const d = { ...(promo.done || {}) };
+  if (d[key]) delete d[key]; else d[key] = true;
+  await me.supabase.from("events").update({ promo: { ...promo, done: d } }).eq("id", eventId);
+  done(eventId);
+}
+
+export async function savePromo(eventId: string, form: FormData) {
+  const me = await requireAdmin();
+  const { data } = await me.supabase.from("events").select("promo").eq("id", eventId).single();
+  await me.supabase.from("events").update({ promo: { ...(data?.promo || {}), ambassadors: s(form, "ambassadors") }, host_registration_url: s(form, "host_registration_url") }).eq("id", eventId);
+  done(eventId);
+}
+
+export async function saveContingency(eventId: string, form: FormData) {
+  const me = await requireAdmin();
+  const v = s(form, "contingency_fund");
+  await me.supabase.from("events").update({ contingency_fund: v ? Number(v.replace(/[^0-9.]/g, "")) || 0 : null, contingency_returned: form.get("contingency_returned") === "on" }).eq("id", eventId);
+  done(eventId);
+}
+
+export async function addReceipt(eventId: string, form: FormData) {
+  const me = await requireAdmin();
+  await me.supabase.from("event_receipts").insert({ event_id: eventId, on_date: s(form, "on_date") || new Date().toISOString().slice(0, 10), item: s(form, "item") || "Expense", amount: Number((s(form, "amount") || "0").replace(/[^0-9.]/g, "")) || 0, link: s(form, "link") });
+  done(eventId);
+}
+export async function deleteReceipt(eventId: string, id: string) {
+  const me = await requireAdmin();
+  await me.supabase.from("event_receipts").delete().eq("id", id).eq("event_id", eventId);
+  done(eventId);
+}

@@ -3,7 +3,7 @@ export type Folder = (typeof FOLDERS)[number];
 export const ADMIN_FOLDERS: Folder[] = ["HR & Legal", "Media Kit"];
 export const SLUG: Record<Folder, string> = { Team: "team", Worship: "worship", Events: "events", Brand: "brand", "HR & Legal": "hr", "Media Kit": "media-kit" };
 export const SUBGROUPS: Partial<Record<Folder, string[]>> = {
-  "HR & Legal": ["Policies", "Signed Team Agreements", "Host Contracts", "W-9s"],
+  "HR & Legal": ["Policies", "Signed Team Agreements", "Host Contracts", "W-9s", "Stipend Records", "Emergency Contacts"],
   "Media Kit": ["Logos", "Photos", "Headshots", "Decks and One-Sheets"],
 };
 export type FileRow = { id: string; title: string; folder: Folder; subgroup: string | null; event_id: string | null; storage_path: string | null; url: string | null; mime: string | null; created_at: string };

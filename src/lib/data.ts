@@ -18,3 +18,10 @@ export async function announcements(sb: SupabaseClient, limit?: number) {
 
 export const shortDate = (d: string) =>
   new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" });
+
+export async function visitedCities(sb: SupabaseClient) {
+  const { data } = await sb.from("events").select("city").eq("status", "past");
+  return (data || []).map((e) => e.city || "").filter(Boolean) as string[];
+}
+
+export const money = (n: number) => (n < 0 ? "−" : "") + "$" + Math.round(Math.abs(n)).toLocaleString("en-US");

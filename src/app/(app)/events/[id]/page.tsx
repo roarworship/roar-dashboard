@@ -7,9 +7,15 @@ import type { FileRow } from "@/lib/files";
 import { Avatar } from "@/components/avatar";
 import { Upload } from "@/components/upload";
 import { FileList } from "@/components/file-row";
-import { saveEvent, deleteEvent, addRow, deleteRow, rsvp } from "../actions";
+import { saveEvent, deleteEvent, addRow, deleteRow, rsvp, saveTravel, togglePromo, savePromo, saveContingency, addReceipt, deleteReceipt } from "../actions";
+import { PLAYBOOK, SUPPORT } from "@/lib/promo";
+import { money } from "@/lib/data";
+import { CopyButton } from "@/components/copy-button";
 
-type Tab = "overview" | "availability" | "setlist" | "dayof" | "docs" | "debrief";
+type Extra = { promo: { done?: Record<string, boolean>; ambassadors?: string } | null; host_registration_url: string | null; contingency_fund: number | null; contingency_returned: boolean };
+type Travel = { user_id: string; origin: string | null; mode: string; arrive: string | null; depart: string | null; ticket_url: string | null; notes: string | null };
+
+type Tab = "overview" | "availability" | "travel" | "promo" | "setlist" | "dayof" | "docs" | "contingency" | "debrief";
 const X = ({ action, label }: { action: () => Promise<void>; label: string }) => (
   <form action={action}><button className="lnk" style={{ fontSize: 13 }} aria-label={label}>Remove</button></form>
 );
@@ -22,11 +28,16 @@ export default async function EventHub({ params, searchParams }: { params: Promi
   const { data: ev } = await sb.from("events").select("*").eq("id", id).maybeSingle<EventRow>();
   if (!ev) notFound();
   const tabs: [Tab, string][] = isAdmin
-    ? [["overview", "Overview"], ...(ev.status === "upcoming" ? [["availability", "Availability"] as [Tab, string]] : []), ["setlist", "Set List"], ["dayof", "Day Of"], ["docs", "Docs"], ["debrief", "Debrief"]]
-    : [["overview", "Overview"], ["setlist", "Set List"], ["dayof", "Day Of"], ["docs", "Docs"]];
+    ? [["overview", "Overview"], ...(ev.status === "upcoming" ? [["availability", "Availability"], ["travel", "Travel"], ["promo", "Promo"]] as [Tab, string][] : []), ["setlist", "Set List"], ["dayof", "Day Of"], ["docs", "Docs"], ["contingency", "Contingency"], ["debrief", "Debrief"]]
+    : [["overview", "Overview"], ...(ev.status === "upcoming" ? [["travel", "Travel"] as [Tab, string]] : []), ["setlist", "Set List"], ["dayof", "Day Of"], ["docs", "Docs"]];
   const want = (await searchParams).tab as Tab;
   const tab: Tab = tabs.some((t) => t[0] === want) ? want : "overview";
 
+  const x = ev as unknown as EventRow & Extra;
+  const [travel, receipts] = await Promise.all([
+    tab === "travel" ? sb.from("event_travel").select("*").eq("event_id", id).then((r) => (r.data || []) as Travel[]) : Promise.resolve([] as Travel[]),
+    tab === "contingency" && isAdmin ? sb.from("event_receipts").select("*").eq("event_id", id).order("on_date").then((r) => r.data || []) : Promise.resolve([]),
+  ]);
   const [team, flow, songs, itin, contacts, rsvps, files, testimonies, blocked] = await Promise.all([
     teamList(sb),
     sb.from("event_flow").select("*").eq("event_id", id).order("position").then((r) => r.data || []),
@@ -119,6 +130,121 @@ export default async function EventHub({ params, searchParams }: { params: Promi
                 <span className={"pill " + (ans.get(p.id) === "Yes" ? "p-ol" : "p-ln")}>{ans.get(p.id) || "Waiting"}</span>
               </div>
             ))}
+          </div>
+        );
+      })()}
+
+
+      {tab === "travel" && (() => {
+        const T = new Map(travel.map((r) => [r.user_id, r]));
+        const ans = new Map(rsvps.map((r) => [r.user_id, r.answer]));
+        const going = isAdmin ? team.filter((p) => ans.get(p.id) === "Yes" || ans.get(p.id) === "Maybe" || T.has(p.id)) : team.filter((p) => p.id === me.user.id);
+        const line = (r?: Travel) => r ? [r.mode === "Fly" ? "Flying" : r.mode === "Drive" ? "Driving" : "Local", r.origin && `from ${r.origin}`].filter(Boolean).join(" ") : "Not booked yet";
+        if (!isAdmin) {
+          const r = T.get(me.user.id);
+          return (
+            <div className="card" style={{ maxWidth: 560 }}>
+              <p className="eb">My Travel</p>
+              {r ? (
+                <dl className="kv"><dt>How</dt><dd>{line(r)}</dd><dt>Arrive</dt><dd>{r.arrive || "To be added"}</dd><dt>Leave</dt><dd>{r.depart || "To be added"}</dd>{r.notes && <><dt>Notes</dt><dd>{r.notes}</dd></>}</dl>
+              ) : <p className="mut">Your travel shows here once it&apos;s booked.</p>}
+              {r?.ticket_url && <a className="btn b-ol" style={{ marginTop: 14 }} href={r.ticket_url} target="_blank" rel="noreferrer">Open Ticket</a>}
+            </div>
+          );
+        }
+        return (
+          <div className="card">
+            {going.length ? going.map((p) => {
+              const r = T.get(p.id);
+              const confirm = /danya/i.test(p.full_name) && !r?.origin;
+              return (
+                <details className="rowd" key={p.id}>
+                  <summary className="rowx">
+                    <Avatar p={p} size={32} />
+                    <span className="grow">{p.full_name}<br /><span className="mut">{line(r)}{r?.arrive ? ` · in ${r.arrive}` : ""}</span></span>
+                    {confirm && <span className="pill p-ln">Confirm Huntsville or Toronto</span>}
+                    <span className={"pill " + (r?.ticket_url || r?.mode === "Local" ? "p-ol" : "p-ln")}>{r?.ticket_url || r?.mode === "Local" ? "Set" : "To Book"}</span>
+                  </summary>
+                  <form action={saveTravel.bind(null, id, p.id)} className="g2f" style={{ padding: "6px 0 18px" }}>
+                    <label>From<input name="origin" defaultValue={r?.origin || p.home_airport || ""} placeholder="HSV" /></label>
+                    <label>How<select name="mode" defaultValue={r?.mode || "Fly"}><option>Fly</option><option>Drive</option><option>Local</option></select></label>
+                    <label>Arrive<input name="arrive" defaultValue={r?.arrive || ""} placeholder="Fri 2:15 PM, DL 1234" /></label>
+                    <label>Leave<input name="depart" defaultValue={r?.depart || ""} placeholder="Sun 4:40 PM" /></label>
+                    <label>Ticket Link<input name="ticket_url" type="url" defaultValue={r?.ticket_url || ""} /></label>
+                    <label>Notes<input name="notes" defaultValue={r?.notes || ""} /></label>
+                    <button className="btn b-ol" style={{ justifySelf: "start" }}>Save</button>
+                  </form>
+                </details>
+              );
+            }) : <div className="empty">Travel fills in as people say yes.</div>}
+          </div>
+        );
+      })()}
+
+      {tab === "promo" && isAdmin && (() => {
+        const full = !/pop|artist/i.test(ev.kind);
+        const d = x.promo?.done || {};
+        const list: [string, string, string?][] = full ? PLAYBOOK.map(([k, a, b]) => [k, a, b]) : SUPPORT.map(([k, a]) => [k, a]);
+        const n = list.filter(([k]) => d[k]).length;
+        return (
+          <div className="split">
+            <div className="card">
+              <p className="eb">{full ? "6-Week Playbook" : "ROAR Promo Support"}</p>
+              <p className="mut" style={{ marginBottom: 8 }}>{n} of {list.length} done{full ? " · led by Jordyn" : " · the host runs marketing and registration"}</p>
+              {list.map(([k, a, b]) => (
+                <form key={k} action={togglePromo.bind(null, id, k)} className="tk">
+                  <button className={"tkc" + (d[k] ? " on" : "")} aria-label={`${d[k] ? "Undo" : "Done"}: ${a}`} />
+                  <span className="tt" style={d[k] ? { opacity: 0.5 } : undefined}><b style={{ fontWeight: 500 }}>{a}</b>{b && <><br /><span className="mut">{b}</span></>}</span>
+                </form>
+              ))}
+            </div>
+            <form action={savePromo.bind(null, id)} className="card" style={{ display: "grid", gap: 12, alignContent: "start" }}>
+              <p className="eb" style={{ margin: 0 }}>{full ? "Ambassadors" : "Host Registration"}</p>
+              {!full && <label>Registration Link<input name="host_registration_url" type="url" defaultValue={x.host_registration_url || ""} /></label>}
+              {full ? <textarea name="ambassadors" defaultValue={x.promo?.ambassadors || ""} placeholder="One per line: name, city, @handle" aria-label="Ambassadors" style={{ minHeight: 160 }} /> : <input type="hidden" name="ambassadors" value={x.promo?.ambassadors || ""} />}
+              {full && <input type="hidden" name="host_registration_url" value={x.host_registration_url || ""} />}
+              <button className="btn b-ol" style={{ justifySelf: "start" }}>Save</button>
+            </form>
+          </div>
+        );
+      })()}
+
+      {tab === "contingency" && isAdmin && (() => {
+        const fund = Number(x.contingency_fund || 0);
+        const used = receipts.reduce((a, r) => a + Number(r.amount), 0);
+        const back = fund - used;
+        const summary = `${ev.name} travel contingency\nFund: ${money(fund)}\nUsed: ${money(used)}\n${receipts.map((r) => `- ${r.item}: ${money(Number(r.amount))}`).join("\n")}\n${back >= 0 ? `To return or credit: ${money(back)}` : `Over by: ${money(-back)}`}\nItemized receipts attached.`;
+        return (
+          <div className="grid">
+            <div className="grid g3">
+              <div className="card"><p className="eb">Fund</p><h2>{money(fund)}</h2></div>
+              <div className="card"><p className="eb">Used</p><h2>{money(used)}</h2></div>
+              <div className="card"><p className="eb">{back >= 0 ? "To Return" : "Over"}</p><h2 style={back < 0 ? { color: "var(--orange)" } : undefined}>{money(Math.abs(back))}</h2>{x.contingency_returned && <span className="pill p-ol">Returned</span>}</div>
+            </div>
+            <div className="split">
+              <div className="card">
+                <p className="eb">Receipts</p>
+                {receipts.length ? receipts.map((r) => (
+                  <div className="rowx" key={r.id}><span className="grow">{r.item}<br /><span className="mut">{new Date(r.on_date + "T12:00").toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span></span>
+                    {r.link && <a className="pill p-ln" href={r.link} target="_blank" rel="noreferrer">Receipt</a>}
+                    <span>{money(Number(r.amount))}</span><X action={deleteReceipt.bind(null, id, r.id)} label={`Remove ${r.item}`} /></div>
+                )) : <div className="empty">No receipts yet.</div>}
+                <form action={addReceipt.bind(null, id)} className="addf">
+                  <input name="item" placeholder="What, e.g. Checked bags" required aria-label="Item" />
+                  <input name="amount" inputMode="decimal" placeholder="$" required aria-label="Amount" />
+                  <input name="link" type="url" placeholder="Receipt link" aria-label="Receipt link" />
+                  <button className="btn b-sa">Add</button>
+                </form>
+              </div>
+              <div className="grid" style={{ alignContent: "start" }}>
+                <form action={saveContingency.bind(null, id)} className="card" style={{ display: "grid", gap: 12 }}>
+                  <label>Contingency Fund<input name="contingency_fund" inputMode="decimal" defaultValue={x.contingency_fund ?? ""} placeholder="10% of travel" /></label>
+                  <label style={{ display: "flex", gap: 10, alignItems: "center" }}><input type="checkbox" name="contingency_returned" defaultChecked={x.contingency_returned} style={{ width: 20, minHeight: 0 }} />Returned or credited to host</label>
+                  <button className="btn b-ol" style={{ justifySelf: "start" }}>Save</button>
+                </form>
+                <div className="card"><p className="eb">Host Summary</p><pre className="mut" style={{ whiteSpace: "pre-wrap", font: "inherit", margin: "0 0 12px" }}>{summary}</pre><CopyButton text={summary} /></div>
+              </div>
+            </div>
           </div>
         );
       })()}

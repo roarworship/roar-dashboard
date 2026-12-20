@@ -43,7 +43,10 @@ export default async function Library({ searchParams }: { searchParams: Promise<
       <div className="head"><h1>{folder}</h1>{isAdmin && <Upload folder={folder} />}</div>
       {groups ? groups.map((g) => (
         <div key={g} style={{ marginBottom: 26 }}>
-          <h2 style={{ marginBottom: 10 }}>{g}</h2>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+            <h2 style={{ margin: 0 }}>{g}</h2>
+            {folder === "Media Kit" && inFolder.some((x) => (x.subgroup || groups[0]) === g && x.storage_path) && <a className="btn b-ln" href={`/files/zip?folder=${encodeURIComponent(folder)}&g=${encodeURIComponent(g)}`}>Download All</a>}
+          </div>
           <div className="card lcard"><FileList files={inFolder.filter((x) => (x.subgroup || groups[0]) === g)} admin={isAdmin} /></div>
         </div>
       )) : <div className="card lcard"><FileList files={inFolder} admin={isAdmin} /></div>}

@@ -6,11 +6,26 @@ import { Avatar } from "@/components/avatar";
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const me = await requireMe();
   if (me.onboarding && stepsDone(me.onboarding) < 4) redirect("/welcome");
-  const nav = [
+  const admin = me.profile.is_admin;
+  // Team members only see Prayer when calls have been given to them
+  const { count } = admin ? { count: 0 } : await me.supabase.from("prayer_requests").select("id", { count: "exact", head: true });
+  const nav = admin ? [
     { href: "/", label: "Home", icon: "home" },
-    { href: "/team", label: "Team", icon: "team" },
+    { href: "/pipeline", label: "Pipeline", icon: "inbox" },
     { href: "/events", label: "Events", icon: "ev" },
+    { href: "/team", label: "Team", icon: "team" },
     { href: "/updates", label: "Updates", icon: "forum" },
+    { href: "/meetings", label: "Meetings", icon: "meet" },
+    { href: "/community", label: "Community", icon: "give" },
+    { href: "/finances", label: "Finances", icon: "money" },
+    { href: "/library", label: "Library", icon: "lib" },
+  ] : [
+    { href: "/", label: "Home", icon: "home" },
+    { href: "/events", label: "Events", icon: "ev" },
+    { href: "/team", label: "Team", icon: "team" },
+    { href: "/updates", label: "Updates", icon: "forum" },
+    { href: "/meetings", label: "Meetings", icon: "meet" },
+    ...(count ? [{ href: "/community", label: "Prayer Calls", icon: "give" }] : []),
     { href: "/library", label: "Library", icon: "lib" },
   ];
   return (
