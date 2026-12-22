@@ -2,7 +2,8 @@
 /* eslint-disable @next/next/no-img-element */
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
-import { isAnswered, MAX_TEXT, PARTS, questionsFor, type Answer, type Answers, type Entry, type Question, type Version } from "@/lib/brand";
+import { asPerson, isAnswered, MAX_TEXT, NOBODY, PARTS, PERSON_STEPS, personStepDone, questionsFor, togglePerson, type Person, type Answer, type Answers, type Entry, type Question, type Version } from "@/lib/brand";
+import { PersonFigure } from "@/components/person";
 import { begin, save, submit } from "./actions";
 import "./heart.css";
 
@@ -15,10 +16,16 @@ const store = {
   del: (k: string) => { try { localStorage.removeItem(k); } catch { /* same */ } },
 };
 
-function Frame({ img, pos, size, eyebrow, title, progress, tall, children }: { img: string; pos: string; size?: string; eyebrow: string; title: string; progress?: [number, number]; tall?: boolean; children: React.ReactNode }) {
+function Frame({ img, pos, size, eyebrow, title, progress, person, children }: { img: string; pos: string; size?: string; eyebrow: string; title: string; progress?: [number, number]; person?: Person; children: React.ReactNode }) {
   return (
-    <div className={"hq" + (tall ? " tall" : "")}>
+    <div className={"hq" + (person ? " stage" : "")}>
       <aside style={{ backgroundImage: `linear-gradient(180deg,rgba(31,8,0,.72),rgba(31,8,0,.3) 38%,rgba(31,8,0,.92)),url(${img})`, backgroundPosition: `center,${pos}`, backgroundSize: `cover,${size || "cover"}` }}>
+        {person && (
+          <div className="fig">
+            <PersonFigure p={person} />
+            {person.carry.map((c, i) => <span key={c} className={"cw c" + i}>{c}</span>)}
+          </div>
+        )}
         <img src="/img/logo-light.png" alt="ROAR" />
         <div>
           <p className="eb">{eyebrow}</p>
@@ -31,19 +38,36 @@ function Frame({ img, pos, size, eyebrow, title, progress, tall, children }: { i
   );
 }
 
+/** Full-screen photo with the light following the pointer. Used first and last. */
+function Opener({ eyebrow, title, children }: { eyebrow: string; title: string; children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const move = (e: React.PointerEvent) => {
+    if (e.pointerType !== "mouse") return;
+    ref.current?.style.setProperty("--x", `${(e.clientX / innerWidth) * 100}%`);
+    ref.current?.style.setProperty("--y", `${(e.clientY / innerHeight) * 100}%`);
+  };
+  return (
+    <div className="cv" ref={ref} onPointerMove={move}>
+      <picture><source media="(max-width:820px)" srcSet="/img/room-crowd.jpg" /><img className="bg" src="/img/heart-cover.jpg" alt="" /></picture>
+      <img className="lg" src="/img/logo-light.png" alt="ROAR" />
+      <main>
+        <p className="eb">{eyebrow}</p>
+        <h1>{title}</h1>
+        {children}
+      </main>
+    </div>
+  );
+}
+
 export function Heart(p: Props) {
   const [playing, setPlaying] = useState(false);
   const [sent, setSent] = useState(!!p.sent);
-  if (sent) return (
-    <Frame tall img="/img/ev-group.jpg" pos="42% 40%" eyebrow="The Heart of ROAR" title="Thank You">
-      <div className="hc"><h1>{p.name ? `Thank you, ${p.name.split(" ")[0]}` : "Thank you"}</h1><p>Your answers are in. We&apos;ll talk through them together soon.</p></div>
-    </Frame>
-  );
+  if (sent) return <Opener eyebrow="The Heart of ROAR" title={p.name ? `Thank You, ${p.name.split(" ")[0]}` : "Thank You"}><p className="say">Your answers are in. We&apos;ll talk through them together soon.</p></Opener>;
   if (p.token || playing) return <Quiz {...p} onSent={() => setSent(true)} />;
   return <Cover {...p} onPreview={() => setPlaying(true)} />;
 }
 
-function Cover({ version, code, preview, onPreview }: Props & { onPreview: () => void }) {
+function Cover({ code, preview, onPreview }: Props & { onPreview: () => void }) {
   const router = useRouter();
   const [mine, setMine] = useState<string | null>(null);
   const [err, setErr] = useState("");
@@ -65,29 +89,21 @@ function Cover({ version, code, preview, onPreview }: Props & { onPreview: () =>
     setBusy(false);
   };
   return (
-    <Frame tall img="/img/room-crowd.jpg" pos="50% 60%" eyebrow="For the ROAR Team" title="The Heart of ROAR">
-      <div className="hc">
-        <h1>We need your honest voice</h1>
-        <p>We&apos;re getting clear on why ROAR exists and who we&apos;re called to reach.{version === "team" && " Your answers will help shape this, and leadership will make the final call."}</p>
-        <ul>
-          <li>{questionsFor(version).length} questions, one at a time</li>
-          <li>Saves as you go, so you can stop and come back</li>
-          <li>Please answer on your own before talking about it</li>
-        </ul>
-        {mine ? (
-          <div className="go">
-            <button className="btn b-ol" onClick={() => router.push(`/heart/r/${mine}`)}>Pick Up Where You Left Off</button>
-            <button className="lnk" onClick={() => setMine(null)}>I&apos;m someone else</button>
-          </div>
-        ) : (
-          <form className="go" onSubmit={start}>
-            {!preview && <label className="ul">First and Last Name<input name="name" autoComplete="name" maxLength={80} required /></label>}
-            {err && <p className="err" role="alert">{err}</p>}
-            <button className="btn b-ol" disabled={busy || !ready}>{busy ? "Opening…" : "Begin"}</button>
-          </form>
-        )}
-      </div>
-    </Frame>
+    <Opener eyebrow="For the ROAR Team" title="The Heart of ROAR">
+      <p className="say">We&apos;re getting clear on why ROAR exists and who we&apos;re called to reach. Please fill out this questionnaire to help us set the vision for what&apos;s next.</p>
+      {mine ? (
+        <div className="go">
+          <button className="btn b-cr" onClick={() => router.push(`/heart/r/${mine}`)}>Pick Up Where You Left Off</button>
+          <button className="lnk" onClick={() => setMine(null)}>I&apos;m someone else</button>
+        </div>
+      ) : (
+        <form className="go" onSubmit={start}>
+          {!preview && <label>First and Last Name<input name="name" autoComplete="name" maxLength={80} required /></label>}
+          <button className="btn b-cr" disabled={busy || !ready}>{busy ? "Opening…" : "Begin"}</button>
+        </form>
+      )}
+      {err && <p className="err" role="alert">{err}</p>}
+    </Opener>
   );
 }
 
@@ -95,6 +111,7 @@ function Quiz({ version, token, initial, onSent }: Props & { onSent: () => void 
   const qs = questionsFor(version);
   const [answers, setAnswers] = useState<Answers>(initial || {});
   const [at, setAt] = useState(0); // qs.length = the review screen
+  const [sub, setSub] = useState(0); // step inside the person builder
   const [state, setState] = useState<SaveState>("idle");
   const [pause, setPause] = useState(false);
   const [sending, setSending] = useState(false);
@@ -156,8 +173,8 @@ function Quiz({ version, token, initial, onSent }: Props & { onSent: () => void 
     clearTimeout(timer.current);
     timer.current = setTimeout(() => void flush(), 900);
   };
-  const go = (n: number) => {
-    void flush(); setAt(n); setErr("");
+  const go = (n: number, step = 0) => {
+    void flush(); setAt(n); setSub(step); setErr("");
     requestAnimationFrame(() => { scrollTo(0, 0); head.current?.focus({ preventScroll: true }); });
   };
   const send = async () => {
@@ -170,26 +187,37 @@ function Quiz({ version, token, initial, onSent }: Props & { onSent: () => void 
   };
 
   const q = qs[at];
+  const building = q?.kind === "person";
+  const person = asPerson(q && answers[q.id]?.a);
+  const step = PERSON_STEPS[sub];
+  const back = () => {
+    if (building && sub > 0) return go(at, sub - 1);
+    go(at - 1, qs[at - 1]?.kind === "person" ? PERSON_STEPS.length - 1 : 0);
+  };
+  const next = () => (building && sub < PERSON_STEPS.length - 1 ? go(at, sub + 1) : go(at + 1));
+  const done = building ? personStepDone(person, sub) : isAnswered(answers[q?.id]);
   const missing = qs.map((x, i) => ({ x, i })).filter(({ x }) => !isAnswered(answers[x.id]));
-  const part = PARTS[q ? q.part : PARTS.length - 1];
+  // The builder stands its person in front of the stage lights.
+  const part = building ? { ...PARTS[PARTS.length - 1], title: PARTS[q.part].title } : PARTS[q ? q.part : PARTS.length - 1];
   return (
-    <Frame img={part.img} pos={part.pos} size={part.size} eyebrow={q ? `Question ${at + 1} of ${qs.length}` : "Last Step"} title={q ? part.title : "Send It In"} progress={[at, qs.length]}>
+    <Frame img={part.img} pos={part.pos} size={part.size} eyebrow={q ? `Question ${at + 1} of ${qs.length}` : "Last Step"} title={q ? (building && person.name.trim()) || part.title : "Send It In"} person={building ? person : undefined} progress={[at, qs.length]}>
       <div className="tb">
         {token ? <span className={state === "failed" ? "bad" : ""} role="status">{state === "saving" ? "Saving…" : state === "saved" ? "Saved" : state === "failed" ? "Not saved yet. Trying again." : ""}</span> : <span>Preview. Nothing is saved.</span>}
         {token && <button className="lnk" onClick={() => { void flush(); setPause(true); }}>Finish Later</button>}
       </div>
       {q ? (
-        <div className="hc qn" key={q.id}>
-          <h1 ref={head} tabIndex={-1} id="q">{q.q}</h1>
-          {q.hint && <p>{q.hint}</p>}
-          <Field q={q} e={answers[q.id]} set={(a) => set(q.id, { ...answers[q.id], a })} />
+        <div className="hc qn" key={building ? `p${sub}` : q.id}>
+          {building && <div className="st" role="group" aria-label="Build this person">{PERSON_STEPS.map((x, i) => <button key={x.tab} className={(i === sub ? "on" : "") + (personStepDone(person, i) ? " ok" : "")} aria-current={i === sub ? "step" : undefined} onClick={() => go(at, i)}>{x.tab}</button>)}</div>}
+          <h1 ref={head} tabIndex={-1} id="q">{building ? step.q : q.q}</h1>
+          {(building ? step.hint : q.hint) && <p>{building ? step.hint : q.hint}</p>}
+          {building ? <Build sub={sub} p={person} set={(a) => set(q.id, { a })} /> : <Field q={q} e={answers[q.id]} set={(a) => set(q.id, { ...answers[q.id], a })} />}
           {q.unnamed && (
             <label className="un"><input type="checkbox" checked={!!answers[q.id]?.unnamed} onChange={(ev) => set(q.id, { a: answers[q.id]?.a ?? (q.kind === "ssk" ? { start: "", stop: "", keep: "" } : ""), unnamed: ev.target.checked })} /><span>Leave my name off this answer</span></label>
           )}
         </div>
       ) : (
         <div className="hc">
-          <h1 ref={head} tabIndex={-1}>{missing.length ? "Almost there" : "You answered everything"}</h1>
+          <h1 ref={head} tabIndex={-1}>{missing.length ? "Almost There" : "You Answered Everything"}</h1>
           <p>{missing.length ? `You skipped ${missing.length}. Tap one to answer it, or send what you have.` : "Go back to change anything, or send it in. You can't edit after you send."}</p>
           {!!missing.length && <div className="ms">{missing.map(({ x, i }) => <button key={x.id} onClick={() => go(i)}><span>{x.kind === "text" && x.lead ? x.lead : x.q}</span><i aria-hidden>→</i></button>)}</div>}
           {!!missing.length && <p className="sm">You can&apos;t edit after you send.</p>}
@@ -197,8 +225,8 @@ function Quiz({ version, token, initial, onSent }: Props & { onSent: () => void 
         </div>
       )}
       <div className="nv">
-        <button className="btn b-ln" onClick={() => go(at - 1)} disabled={at === 0 || sending}>Back</button>
-        {q ? <button className={"btn " + (isAnswered(answers[q.id]) ? "b-ol" : "b-sa")} onClick={() => go(at + 1)}>{isAnswered(answers[q.id]) ? "Next" : "Skip for Now"}</button>
+        <button className="btn b-ln" onClick={back} disabled={(at === 0 && !(building && sub > 0)) || sending}>Back</button>
+        {q ? <button className={"btn " + (done ? "b-ol" : "b-sa")} onClick={next}>{done ? "Next" : "Skip for Now"}</button>
           : <button className="btn b-ol" onClick={send} disabled={sending || missing.length === qs.length}>{sending ? "Sending…" : "Send My Answers"}</button>}
       </div>
       {pause && <Pause failed={state === "failed"} close={() => setPause(false)} />}
@@ -223,23 +251,55 @@ function Pause({ close, failed }: { close: () => void; failed: boolean }) {
   );
 }
 
-function Grow({ value, onChange, label, big }: { value: string; onChange: (v: string) => void; label?: string; big?: boolean }) {
+function Grow({ value, onChange, label }: { value: string; onChange: (v: string) => void; label?: string; }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { const t = ref.current; if (t) { t.style.height = "auto"; t.style.height = `${t.scrollHeight + 2}px`; } }, [value]);
-  return <textarea ref={ref} rows={big ? 4 : 1} maxLength={MAX_TEXT} value={value} onChange={(e) => onChange(e.target.value)} {...(label ? {} : { "aria-labelledby": "q" })} />;
+  return <textarea ref={ref} rows={1} placeholder={label ? undefined : "Your answer"} maxLength={MAX_TEXT} value={value} onChange={(e) => onChange(e.target.value)} {...(label ? {} : { "aria-labelledby": "q" })} />;
+}
+
+function OwnWord({ add }: { add: (w: string) => void }) {
+  const [own, setOwn] = useState("");
+  return (
+    <form className="ow" onSubmit={(ev) => { ev.preventDefault(); const w = own.trim(); if (w) add(w); setOwn(""); }}>
+      <label className="ul">Or Add Your Own<input value={own} maxLength={30} onChange={(ev) => setOwn(ev.target.value)} /></label>
+      <button className="btn b-sa" disabled={!own.trim()}>Add</button>
+    </form>
+  );
+}
+
+function Build({ sub, p, set }: { sub: number; p: Person; set: (p: Person) => void }) {
+  const { trait, max = 1, own, options = [] } = PERSON_STEPS[sub];
+  const cur = { ...NOBODY, ...p };
+  if (!trait) return (
+    <>
+      <label className="ul">Their First Name<input value={cur.name} maxLength={40} autoComplete="off" onChange={(e) => set({ ...cur, name: e.target.value })} /></label>
+      <label className="ul">What Do They Need Most When They Walk In?<Grow label="need" value={cur.need} onChange={(need) => set({ ...cur, need })} /></label>
+    </>
+  );
+  const on = ([] as string[]).concat(cur[trait] || []);
+  const full = max > 1 && trait !== "home" && on.length >= max;
+  const tap = (o: string) => set(togglePerson(cur, trait, o, max));
+  return (
+    <>
+      <div className={"pk " + (trait === "who" ? "two" : "wd")} role="group" aria-labelledby="q">
+        {[...options, ...on.filter((x) => !options.includes(x))].map((o) => <button key={o} className={on.includes(o) ? "on" : ""} aria-pressed={on.includes(o)} disabled={full && !on.includes(o)} onClick={() => tap(o)}>{o}</button>)}
+      </div>
+      {own && !full && <OwnWord add={(w) => { if (!on.includes(w)) tap(w); }} />}
+    </>
+  );
 }
 
 function Field({ q, e, set }: { q: Question; e?: Entry; set: (a: Answer) => void }) {
-  const [own, setOwn] = useState("");
+  if (q.kind === "person") return null;
   if (q.kind === "text") return (
     <div className="ul">
       {q.lead && <span className="ld">{q.lead}</span>}
-      <Grow big value={typeof e?.a === "string" ? e.a : ""} onChange={set} />
+      <Grow value={typeof e?.a === "string" ? e.a : ""} onChange={set} />
       <small>Type, or tap the mic on your keyboard and talk.</small>
     </div>
   );
   if (q.kind === "ssk") {
-    const a = e?.a && typeof e.a === "object" && !Array.isArray(e.a) ? e.a : { start: "", stop: "", keep: "" };
+    const a = e?.a && typeof e.a === "object" && "start" in e.a ? e.a : { start: "", stop: "", keep: "" };
     return <>{(["start", "stop", "keep"] as const).map((k) => <label className="ul" key={k}>{k[0].toUpperCase() + k.slice(1)}<Grow label={k} value={a[k]} onChange={(v) => set({ ...a, [k]: v })} /></label>)}</>;
   }
   const on = Array.isArray(e?.a) ? e.a : [];
@@ -259,12 +319,7 @@ function Field({ q, e, set }: { q: Question; e?: Entry; set: (a: Answer) => void
       <div className={"pk" + (q.own ? " wd" : "")} role="group" aria-labelledby="q">
         {[...q.options, ...mine].map((o) => <button key={o} className={on.includes(o) ? "on" : ""} aria-pressed={on.includes(o)} disabled={q.max > 1 && full && !on.includes(o)} onClick={() => tap(o)}>{o}</button>)}
       </div>
-      {q.own && !full && (
-        <form className="ow" onSubmit={(ev) => { ev.preventDefault(); const w = own.trim(); if (w && !on.includes(w)) set([...on, w]); setOwn(""); }}>
-          <label className="ul">Or Add Your Own<input value={own} maxLength={30} onChange={(ev) => setOwn(ev.target.value)} /></label>
-          <button className="btn b-sa" disabled={!own.trim()}>Add</button>
-        </form>
-      )}
+      {q.own && !full && <OwnWord add={(w) => { if (!on.includes(w)) set([...on, w]); }} />}
       {q.max > 1 && <p className="sm" aria-live="polite">{on.length} of {q.max} picked</p>}
     </>
   );

@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { requireAdmin } from "@/lib/me";
 import { siteUrl } from "@/lib/invite";
-import { PARTS, QUESTIONS, UNNAMED_MIN, VERSION_LABEL, questionsFor, type Answer, type Answers, type Question, type Version } from "@/lib/brand";
+import { asPerson, PARTS, PERSON_STEPS, QUESTIONS, UNNAMED_MIN, VERSION_LABEL, questionsFor, type Answer, type Answers, type Question, type Version } from "@/lib/brand";
 import { CopyButton } from "@/components/copy-button";
+import { PersonFigure } from "@/components/person";
 import { ModalForm } from "@/components/modal-form";
 import { removeResponse } from "./actions";
 import "../../heart/heart.css";
@@ -13,10 +14,34 @@ type Row = { by: string; a: Answer };
 
 const asText = (a: Answer, ranked = false) =>
   typeof a === "string" ? a : Array.isArray(a) ? a.map((x, i) => (ranked ? `${i + 1}. ${x}` : x)).join(ranked ? "\n" : ", ")
+    : "carry" in a ? [[a.name, a.who, a.age].filter(Boolean).join(", "), [...a.life, ...a.home].join(", "), a.carry.length ? `Carrying: ${a.carry.join(", ")}` : "", a.need && `Needs most: ${a.need}`].filter(Boolean).join("\n")
     : [["Start", a.start], ["Stop", a.stop], ["Keep", a.keep]].filter(([, v]) => v.trim()).map(([k, v]) => `${k}: ${v}`).join("\n");
+
+const Bars = ({ list }: { list: string[] }) => {
+  const count = new Map<string, number>();
+  list.forEach((x) => count.set(x, (count.get(x) || 0) + 1));
+  const top = Math.max(...count.values());
+  return [...count].sort((a, b) => b[1] - a[1]).map(([o, c]) => <div className="tly" key={o}><span>{o}</span><div className="bar"><i style={{ width: `${(c / top) * 100}%` }} /></div><span className="num">{c}</span></div>);
+};
+
+/** Everyone's person side by side, then how often each choice came up. */
+function People({ rows }: { rows: Row[] }) {
+  const all = rows.filter((r) => typeof r.a === "object" && "carry" in r.a).map((r) => ({ by: r.by, p: asPerson(r.a) }));
+  if (!all.length) return null;
+  return (
+    <>
+      <div className="mini">{all.map(({ by, p }, i) => <figure key={i}><PersonFigure p={p} id={`m${i}`} /><figcaption>{p.name || "No name yet"}<br /><small style={{ color: "#c9a98c" }}>{by}</small></figcaption></figure>)}</div>
+      {PERSON_STEPS.map(({ trait, q }) => {
+        const list = trait ? all.flatMap(({ p }) => p[trait]).filter(Boolean) : [];
+        return !!list.length && <div key={q} style={{ paddingBottom: 14 }}><p className="mut">{trait === "who" ? "Who They Are" : q}</p><Bars list={list} /></div>;
+      })}
+    </>
+  );
+}
 
 /** Picks: how many people chose each. Ranking: average place, best first. */
 function Tally({ q, rows }: { q: Question; rows: Row[] }) {
+  if (q.kind === "person") return <People rows={rows} />;
   if (q.kind !== "pick" && q.kind !== "rank") return null;
   const lists = rows.map((r) => r.a).filter(Array.isArray);
   if (!lists.length) return null;
@@ -26,9 +51,7 @@ function Tally({ q, rows }: { q: Question; rows: Row[] }) {
     const avg = q.options.map((o) => ({ o, v: lists.reduce((s, l) => s + (l.includes(o) ? l.indexOf(o) + 1 : n), 0) / lists.length })).sort((a, b) => a.v - b.v);
     return <div style={{ paddingBottom: 14 }}><p className="mut">Average place</p>{avg.map(({ o, v }) => <div className="tly" key={o}><span>{o}</span><div className="bar"><i style={{ width: `${((n + 1 - v) / n) * 100}%` }} /></div><span className="num">{v.toFixed(1)}</span></div>)}</div>;
   }
-  const count = new Map<string, number>();
-  lists.flat().forEach((x) => count.set(x, (count.get(x) || 0) + 1));
-  return <div style={{ paddingBottom: 14 }}>{[...count].sort((a, b) => b[1] - a[1]).map(([o, c]) => <div className="tly" key={o}><span>{o}</span><div className="bar"><i style={{ width: `${(c / lists.length) * 100}%` }} /></div><span className="num">{c}</span></div>)}</div>;
+  return <div style={{ paddingBottom: 14 }}><Bars list={lists.flat()} /></div>;
 }
 
 export default async function Brand({ searchParams }: { searchParams: Promise<{ v?: string }> }) {
