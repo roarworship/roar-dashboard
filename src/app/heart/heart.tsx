@@ -1,6 +1,6 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { isAnswered, MAX_TEXT, PARTS, questionsFor, type Answer, type Answers, type Entry, type Question, type Version } from "@/lib/brand";
 import { begin, save, submit } from "./actions";
@@ -48,6 +48,8 @@ function Cover({ version, code, preview, onPreview }: Props & { onPreview: () =>
   const [mine, setMine] = useState<string | null>(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  // On a slow connection the page shows before it can respond, so hold the button until it can.
+  const ready = useSyncExternalStore(() => () => {}, () => true, () => false);
   const key = `roar-heart-${code}`;
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { if (!preview) setMine(store.get(key)); }, [key, preview]);
@@ -81,7 +83,7 @@ function Cover({ version, code, preview, onPreview }: Props & { onPreview: () =>
           <form className="go" onSubmit={start}>
             {!preview && <label className="ul">First and Last Name<input name="name" autoComplete="name" maxLength={80} required /></label>}
             {err && <p className="err" role="alert">{err}</p>}
-            <button className="btn b-ol" disabled={busy}>{busy ? "Opening…" : "Begin"}</button>
+            <button className="btn b-ol" disabled={busy || !ready}>{busy ? "Opening…" : "Begin"}</button>
           </form>
         )}
       </div>
