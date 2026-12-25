@@ -30,9 +30,9 @@ function People({ rows }: { rows: Row[] }) {
   if (!all.length) return null;
   return (
     <>
-      <div className="mini">{all.map(({ by, p }, i) => <figure key={i}><PersonFigure p={p} id={`m${i}`} /><figcaption>{p.name || "No name yet"}<br /><small style={{ color: "#c9a98c" }}>{by}</small></figcaption></figure>)}</div>
+      <div className="mini">{all.map(({ by, p }, i) => <figure key={i}><PersonFigure p={p} /><figcaption>{[p.who, p.age].filter(Boolean).join(", ") || "Not picked"}<br /><small>{by}</small></figcaption></figure>)}</div>
       {PERSON_STEPS.map(({ trait, q }) => {
-        const list = trait ? all.flatMap(({ p }) => p[trait]).filter(Boolean) : [];
+        const list = all.flatMap(({ p }) => p[trait]).filter(Boolean);
         return !!list.length && <div key={q} style={{ paddingBottom: 14 }}><p className="mut">{trait === "who" ? "Who They Are" : q}</p><Bars list={list} /></div>;
       })}
     </>
@@ -73,8 +73,11 @@ export default async function Brand({ searchParams }: { searchParams: Promise<{ 
     // Unnamed answers carry no version, so they only appear under Everyone.
     ...(showUnnamed && !v ? (un || []).filter((x) => x.question === id).map((x) => ({ by: "Name left off", a: x.answer as Answer })) : []),
   ];
-  const qs = v ? questionsFor(v) : QUESTIONS;
-  const all = qs.map((q) => `${q.id}. ${q.kind === "text" && q.lead ? q.lead : q.q}\n${rowsFor(q.id).map((r) => `- ${r.by}: ${asText(r.a, q.kind === "rank")}`).join("\n") || "- No answers yet"}`).join("\n\n");
+  // Questions we stopped asking only show if someone answered them.
+  const asked = v ? questionsFor(v) : QUESTIONS.filter((q) => !q.retired);
+  const earlier = QUESTIONS.filter((q) => q.retired && rowsFor(q.id).length);
+  const sections = [...PARTS.map((title, i) => ({ title, list: asked.filter((q) => q.part === i) })), { title: "Earlier Questions", list: earlier }];
+  const all = [...asked, ...earlier].map((q, i) => `${i + 1}. ${q.kind === "text" && q.lead ? q.lead : q.q}\n${rowsFor(q.id).map((r) => `- ${r.by}: ${asText(r.a, q.kind === "rank")}`).join("\n") || "- No answers yet"}`).join("\n\n");
 
   return (
     <>
@@ -109,12 +112,11 @@ export default async function Brand({ searchParams }: { searchParams: Promise<{ 
             <Link href="/brand?v=leadership" className={v === "leadership" ? "on" : ""}>Leadership</Link>
             <Link href="/brand?v=team" className={v === "team" ? "on" : ""}>Team</Link>
           </nav>
-          {PARTS.map((part, i) => {
-            const inPart = qs.filter((q) => q.part === i);
-            return !!inPart.length && (
-              <section key={part.title} style={{ marginBottom: 30 }}>
-                <h2 style={{ marginBottom: 14 }}>{part.title}</h2>
-                {inPart.map((q) => {
+          {sections.map(({ title, list }) => {
+            return !!list.length && (
+              <section key={title} style={{ marginBottom: 30 }}>
+                <h2 style={{ marginBottom: 14 }}>{title}</h2>
+                {list.map((q) => {
                   const rows = rowsFor(q.id);
                   return (
                     <details className="ansq" key={q.id}>

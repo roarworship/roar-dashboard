@@ -2,7 +2,7 @@
 /* eslint-disable @next/next/no-img-element */
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
-import { asPerson, isAnswered, MAX_TEXT, NOBODY, PARTS, PERSON_STEPS, personStepDone, questionsFor, togglePerson, type Person, type Answer, type Answers, type Entry, type Question, type Version } from "@/lib/brand";
+import { asPerson, isAnswered, MAX_TEXT, PARTS, PERSON_STEPS, personStepDone, questionsFor, togglePerson, type Person, type Answer, type Answers, type Entry, type Question, type Version } from "@/lib/brand";
 import { PersonFigure } from "@/components/person";
 import { begin, save, submit } from "./actions";
 import "./heart.css";
@@ -16,39 +16,26 @@ const store = {
   del: (k: string) => { try { localStorage.removeItem(k); } catch { /* same */ } },
 };
 
-function Frame({ img, pos, size, eyebrow, title, progress, person, children }: { img: string; pos: string; size?: string; eyebrow: string; title: string; progress?: [number, number]; person?: Person; children: React.ReactNode }) {
-  return (
-    <div className={"hq" + (person ? " stage" : "")}>
-      <aside style={{ backgroundImage: `linear-gradient(180deg,rgba(31,8,0,.72),rgba(31,8,0,.3) 38%,rgba(31,8,0,.92)),url(${img})`, backgroundPosition: `center,${pos}`, backgroundSize: `cover,${size || "cover"}` }}>
-        {person && (
-          <div className="fig">
-            <PersonFigure p={person} />
-            {person.carry.map((c, i) => <span key={c} className={"cw c" + i}>{c}</span>)}
-          </div>
-        )}
-        <img src="/img/logo-light.png" alt="ROAR" />
-        <div>
-          <p className="eb">{eyebrow}</p>
-          <p className="ti">{title}</p>
-          {progress && <div className="pr" role="progressbar" aria-label="Progress" aria-valuemin={0} aria-valuemax={progress[1]} aria-valuenow={progress[0]}><i style={{ width: `${(progress[0] / progress[1]) * 100}%` }} /></div>}
-        </div>
-      </aside>
-      <main>{children}</main>
-    </div>
-  );
+/** The church window. It fills the screen behind everything, and the light follows the pointer. */
+function Room() {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const move = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse") return;
+      ref.current?.style.setProperty("--x", `${(e.clientX / innerWidth) * 100}%`);
+      ref.current?.style.setProperty("--y", `${(e.clientY / innerHeight) * 100}%`);
+    };
+    addEventListener("pointermove", move);
+    return () => removeEventListener("pointermove", move);
+  }, []);
+  return <div className="rm" ref={ref} aria-hidden><picture><source media="(max-width:820px)" srcSet="/img/heart-window-tall.jpg" /><img src="/img/heart-window.jpg" alt="" /></picture></div>;
 }
 
-/** Full-screen photo with the light following the pointer. Used first and last. */
+/** First and last screen. */
 function Opener({ eyebrow, title, children }: { eyebrow: string; title: string; children: React.ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const move = (e: React.PointerEvent) => {
-    if (e.pointerType !== "mouse") return;
-    ref.current?.style.setProperty("--x", `${(e.clientX / innerWidth) * 100}%`);
-    ref.current?.style.setProperty("--y", `${(e.clientY / innerHeight) * 100}%`);
-  };
   return (
-    <div className="cv" ref={ref} onPointerMove={move}>
-      <picture><source media="(max-width:820px)" srcSet="/img/room-crowd.jpg" /><img className="bg" src="/img/heart-cover.jpg" alt="" /></picture>
+    <div className="cv">
+      <Room />
       <img className="lg" src="/img/logo-light.png" alt="ROAR" />
       <main>
         <p className="eb">{eyebrow}</p>
@@ -197,26 +184,36 @@ function Quiz({ version, token, initial, onSent }: Props & { onSent: () => void 
   const next = () => (building && sub < PERSON_STEPS.length - 1 ? go(at, sub + 1) : go(at + 1));
   const done = building ? personStepDone(person, sub) : isAnswered(answers[q?.id]);
   const missing = qs.map((x, i) => ({ x, i })).filter(({ x }) => !isAnswered(answers[x.id]));
-  // The builder stands its person in front of the stage lights.
-  const part = building ? { ...PARTS[PARTS.length - 1], title: PARTS[q.part].title } : PARTS[q ? q.part : PARTS.length - 1];
   return (
-    <Frame img={part.img} pos={part.pos} size={part.size} eyebrow={q ? `Question ${at + 1} of ${qs.length}` : "Last Step"} title={q ? (building && person.name.trim()) || part.title : "Send It In"} person={building ? person : undefined} progress={[at, qs.length]}>
-      <div className="tb">
+    <div className={"hq" + (building ? " stage" : "")}>
+      <Room />
+      <header className="tb">
+        <img src="/img/logo-light.png" alt="ROAR" />
         {token ? <span className={state === "failed" ? "bad" : ""} role="status">{state === "saving" ? "Saving…" : state === "saved" ? "Saved" : state === "failed" ? "Not saved yet. Trying again." : ""}</span> : <span>Preview. Nothing is saved.</span>}
         {token && <button className="lnk" onClick={() => { void flush(); setPause(true); }}>Finish Later</button>}
-      </div>
+        <div className="pr" role="progressbar" aria-label="Progress" aria-valuemin={0} aria-valuemax={qs.length} aria-valuenow={at}><i style={{ width: `${(at / qs.length) * 100}%` }} /></div>
+      </header>
+      {building && (
+        <div className="fig">
+          <PersonFigure p={person} />
+          {person.carry.map((c, i) => <span key={c} className={"cw c" + i}>{c}</span>)}
+        </div>
+      )}
+      <main>
       {q ? (
         <div className="hc qn" key={building ? `p${sub}` : q.id}>
+          <p className="eb">{PARTS[q.part]}<span>Question {at + 1} of {qs.length}</span></p>
           {building && <div className="st" role="group" aria-label="Build this person">{PERSON_STEPS.map((x, i) => <button key={x.tab} className={(i === sub ? "on" : "") + (personStepDone(person, i) ? " ok" : "")} aria-current={i === sub ? "step" : undefined} onClick={() => go(at, i)}>{x.tab}</button>)}</div>}
           <h1 ref={head} tabIndex={-1} id="q">{building ? step.q : q.q}</h1>
           {(building ? step.hint : q.hint) && <p>{building ? step.hint : q.hint}</p>}
           {building ? <Build sub={sub} p={person} set={(a) => set(q.id, { a })} /> : <Field q={q} e={answers[q.id]} set={(a) => set(q.id, { ...answers[q.id], a })} />}
           {q.unnamed && (
-            <label className="un"><input type="checkbox" checked={!!answers[q.id]?.unnamed} onChange={(ev) => set(q.id, { a: answers[q.id]?.a ?? (q.kind === "ssk" ? { start: "", stop: "", keep: "" } : ""), unnamed: ev.target.checked })} /><span>Leave my name off this answer</span></label>
+            <label className="un"><input type="checkbox" checked={!!answers[q.id]?.unnamed} onChange={(ev) => set(q.id, { a: answers[q.id]?.a ?? "", unnamed: ev.target.checked })} /><span>Leave my name off this answer</span></label>
           )}
         </div>
       ) : (
         <div className="hc">
+          <p className="eb">Send It In</p>
           <h1 ref={head} tabIndex={-1}>{missing.length ? "Almost There" : "You Answered Everything"}</h1>
           <p>{missing.length ? `You skipped ${missing.length}. Tap one to answer it, or send what you have.` : "Go back to change anything, or send it in. You can't edit after you send."}</p>
           {!!missing.length && <div className="ms">{missing.map(({ x, i }) => <button key={x.id} onClick={() => go(i)}><span>{x.kind === "text" && x.lead ? x.lead : x.q}</span><i aria-hidden>→</i></button>)}</div>}
@@ -226,11 +223,12 @@ function Quiz({ version, token, initial, onSent }: Props & { onSent: () => void 
       )}
       <div className="nv">
         <button className="btn b-ln" onClick={back} disabled={(at === 0 && !(building && sub > 0)) || sending}>Back</button>
-        {q ? <button className={"btn " + (done ? "b-ol" : "b-sa")} onClick={next}>{done ? "Next" : "Skip for Now"}</button>
-          : <button className="btn b-ol" onClick={send} disabled={sending || missing.length === qs.length}>{sending ? "Sending…" : "Send My Answers"}</button>}
+        {q ? <button className={"btn " + (done ? "b-cr" : "b-ln")} onClick={next}>{done ? "Next" : "Skip for Now"}</button>
+          : <button className="btn b-cr" onClick={send} disabled={sending || missing.length === qs.length}>{sending ? "Sending…" : "Send My Answers"}</button>}
       </div>
+      </main>
       {pause && <Pause failed={state === "failed"} close={() => setPause(false)} />}
-    </Frame>
+    </div>
   );
 }
 
@@ -244,17 +242,17 @@ function Pause({ close, failed }: { close: () => void; failed: boolean }) {
       <p>{failed ? "Your last answer hasn't saved yet. Check your connection first." : "Come back with your own link. Keep it to yourself, since it opens your answers."}</p>
       <input readOnly aria-label="Your private link" value={location.href} onFocus={(e) => e.target.select()} />
       <div className="row2">
-        <button className="btn b-ol" onClick={() => navigator.clipboard.writeText(location.href).then(() => setOk(true), () => {})}>{ok ? "Copied" : "Copy My Link"}</button>
+        <button className="btn b-cr" onClick={() => navigator.clipboard.writeText(location.href).then(() => setOk(true), () => {})}>{ok ? "Copied" : "Copy My Link"}</button>
         <button className="btn b-ln" onClick={() => ref.current?.close()}>Keep Going</button>
       </div>
     </dialog>
   );
 }
 
-function Grow({ value, onChange, label }: { value: string; onChange: (v: string) => void; label?: string; }) {
+function Grow({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { const t = ref.current; if (t) { t.style.height = "auto"; t.style.height = `${t.scrollHeight + 2}px`; } }, [value]);
-  return <textarea ref={ref} rows={1} placeholder={label ? undefined : "Your answer"} maxLength={MAX_TEXT} value={value} onChange={(e) => onChange(e.target.value)} {...(label ? {} : { "aria-labelledby": "q" })} />;
+  return <textarea ref={ref} rows={1} placeholder="Your answer" aria-labelledby="q" maxLength={MAX_TEXT} value={value} onChange={(e) => onChange(e.target.value)} />;
 }
 
 function OwnWord({ add }: { add: (w: string) => void }) {
@@ -262,23 +260,16 @@ function OwnWord({ add }: { add: (w: string) => void }) {
   return (
     <form className="ow" onSubmit={(ev) => { ev.preventDefault(); const w = own.trim(); if (w) add(w); setOwn(""); }}>
       <label className="ul">Or Add Your Own<input value={own} maxLength={30} onChange={(ev) => setOwn(ev.target.value)} /></label>
-      <button className="btn b-sa" disabled={!own.trim()}>Add</button>
+      <button className="btn b-ln" disabled={!own.trim()}>Add</button>
     </form>
   );
 }
 
 function Build({ sub, p, set }: { sub: number; p: Person; set: (p: Person) => void }) {
-  const { trait, max = 1, own, options = [] } = PERSON_STEPS[sub];
-  const cur = { ...NOBODY, ...p };
-  if (!trait) return (
-    <>
-      <label className="ul">Their First Name<input value={cur.name} maxLength={40} autoComplete="off" onChange={(e) => set({ ...cur, name: e.target.value })} /></label>
-      <label className="ul">What Do They Need Most When They Walk In?<Grow label="need" value={cur.need} onChange={(need) => set({ ...cur, need })} /></label>
-    </>
-  );
-  const on = ([] as string[]).concat(cur[trait] || []);
+  const { trait, max, own, options } = PERSON_STEPS[sub];
+  const on = ([] as string[]).concat(p[trait] || []);
   const full = max > 1 && trait !== "home" && on.length >= max;
-  const tap = (o: string) => set(togglePerson(cur, trait, o, max));
+  const tap = (o: string) => set(togglePerson(p, trait, o, max));
   return (
     <>
       <div className={"pk " + (trait === "who" ? "two" : "wd")} role="group" aria-labelledby="q">
@@ -290,7 +281,7 @@ function Build({ sub, p, set }: { sub: number; p: Person; set: (p: Person) => vo
 }
 
 function Field({ q, e, set }: { q: Question; e?: Entry; set: (a: Answer) => void }) {
-  if (q.kind === "person") return null;
+  if (q.kind === "person" || q.kind === "ssk") return null;
   if (q.kind === "text") return (
     <div className="ul">
       {q.lead && <span className="ld">{q.lead}</span>}
@@ -298,10 +289,6 @@ function Field({ q, e, set }: { q: Question; e?: Entry; set: (a: Answer) => void
       <small>Type, or tap the mic on your keyboard and talk.</small>
     </div>
   );
-  if (q.kind === "ssk") {
-    const a = e?.a && typeof e.a === "object" && "start" in e.a ? e.a : { start: "", stop: "", keep: "" };
-    return <>{(["start", "stop", "keep"] as const).map((k) => <label className="ul" key={k}>{k[0].toUpperCase() + k.slice(1)}<Grow label={k} value={a[k]} onChange={(v) => set({ ...a, [k]: v })} /></label>)}</>;
-  }
   const on = Array.isArray(e?.a) ? e.a : [];
   if (q.kind === "rank") return (
     <div className="rk" role="group" aria-labelledby="q">
