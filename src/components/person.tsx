@@ -16,8 +16,7 @@ export function picture(p: P) {
     if (home("Raising Kids")) return pair ? "family" : p.who === "Man" ? "dad" : "mom";
     if (pair) return age === "a45" ? "couple-a45" : "couple";
   }
-  const who = `${p.who === "Man" ? "m" : "w"}-${age}`;
-  return who === "w-a18" && p.life?.includes("Entrepreneur") ? "w-a18-laptop" : who;
+  return `${p.who === "Man" ? "m" : "w"}-${age}`;
 }
 
 /** The person ROAR is made for. The last photo stays up until the next one has loaded, then they cross over. */
