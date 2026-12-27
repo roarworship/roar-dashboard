@@ -196,7 +196,7 @@ function Quiz({ version, token, initial, onSent }: Props & { onSent: () => void 
       {building && (
         <div className="fig">
           <PersonFigure p={person} />
-          {person.carry.map((c, i) => <span key={c} className={"cw c" + i}>{c}</span>)}
+          <div className="cw">{[...person.life, ...person.carry].map((c) => <span key={c}>{c}</span>)}</div>
         </div>
       )}
       <main>
