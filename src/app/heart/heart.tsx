@@ -1,13 +1,14 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { asPerson, isAnswered, MAX_TEXT, PARTS, PERSON_STEPS, personStepDone, questionsFor, togglePerson, type Person, type Answer, type Answers, type Entry, type Question, type Version } from "@/lib/brand";
 import { PersonFigure } from "@/components/person";
 import { begin, save, submit } from "./actions";
 import "./heart.css";
 
-type Props = { version: Version; code?: string; token?: string; name?: string; initial?: Answers; sent?: boolean; preview?: boolean };
+type Props = { version: Version; code?: string; token?: string; name?: string; initial?: Answers; sent?: boolean; preview?: boolean; /** Signed in and answering from their own dashboard. */ member?: boolean };
 type SaveState = "idle" | "saving" | "saved" | "failed";
 
 const store = {
@@ -49,7 +50,7 @@ function Opener({ eyebrow, title, children }: { eyebrow: string; title: string; 
 export function Heart(p: Props) {
   const [playing, setPlaying] = useState(false);
   const [sent, setSent] = useState(!!p.sent);
-  if (sent) return <Opener eyebrow="The Heart of ROAR" title={p.name ? `Thank You, ${p.name.split(" ")[0]}` : "Thank You"}><p className="say">Your answers are in. We&apos;ll talk through them together soon.</p></Opener>;
+  if (sent) return <Opener eyebrow="The Heart of ROAR" title={p.name ? `Thank You, ${p.name.split(" ")[0]}` : "Thank You"}><p className="say">Your answers are in. We&apos;ll talk through them together soon.</p>{p.member && <div className="go"><Link className="btn b-cr" href="/">Back to My Home</Link></div>}</Opener>;
   if (p.token || playing) return <Quiz {...p} onSent={() => setSent(true)} />;
   return <Cover {...p} onPreview={() => setPlaying(true)} />;
 }
@@ -94,7 +95,7 @@ function Cover({ code, preview, onPreview }: Props & { onPreview: () => void }) 
   );
 }
 
-function Quiz({ version, token, initial, onSent }: Props & { onSent: () => void }) {
+function Quiz({ version, token, initial, member, onSent }: Props & { onSent: () => void }) {
   const qs = questionsFor(version);
   const [answers, setAnswers] = useState<Answers>(initial || {});
   const [at, setAt] = useState(0); // qs.length = the review screen
@@ -224,22 +225,22 @@ function Quiz({ version, token, initial, onSent }: Props & { onSent: () => void 
           : <button className="btn b-cr" onClick={send} disabled={sending || missing.length === qs.length}>{sending ? "Sending…" : "Send My Answers"}</button>}
       </div>
       </main>
-      {pause && <Pause failed={state === "failed"} close={() => setPause(false)} />}
+      {pause && <Pause member={member} failed={state === "failed"} close={() => setPause(false)} />}
     </div>
   );
 }
 
-function Pause({ close, failed }: { close: () => void; failed: boolean }) {
+function Pause({ close, failed, member }: { close: () => void; failed: boolean; member?: boolean }) {
   const [ok, setOk] = useState(false);
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { ref.current?.showModal(); }, []);
   return (
     <dialog ref={ref} className="pz" onClose={close} aria-labelledby="pz">
       <h2 id="pz">{failed ? "Stay on This Page" : "Your Answers Are Saved"}</h2>
-      <p>{failed ? "Your last answer hasn't saved yet. Check your connection first." : "Come back with your own link. Keep it to yourself, since it opens your answers."}</p>
-      <input readOnly aria-label="Your private link" value={location.href} onFocus={(e) => e.target.select()} />
+      <p>{failed ? "Your last answer hasn't saved yet. Check your connection first." : member ? "Pick up where you left off any time from the to-do on your Home page." : "Come back with your own link. Keep it to yourself, since it opens your answers."}</p>
+      {!member && <input readOnly aria-label="Your private link" value={location.href} onFocus={(e) => e.target.select()} />}
       <div className="row2">
-        <button className="btn b-cr" onClick={() => navigator.clipboard.writeText(location.href).then(() => setOk(true), () => {})}>{ok ? "Copied" : "Copy My Link"}</button>
+        {member ? <Link className="btn b-cr" href="/">Back to My Home</Link> : <button className="btn b-cr" onClick={() => navigator.clipboard.writeText(location.href).then(() => setOk(true), () => {})}>{ok ? "Copied" : "Copy My Link"}</button>}
         <button className="btn b-ln" onClick={() => ref.current?.close()}>Keep Going</button>
       </div>
     </dialog>
