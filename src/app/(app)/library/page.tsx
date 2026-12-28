@@ -41,6 +41,11 @@ export default async function Library({ searchParams }: { searchParams: Promise<
     <>
       <Link className="back" href="/library">← Library</Link>
       <div className="head"><h1>{folder}</h1>{isAdmin && <Upload folder={folder} />}</div>
+      {isAdmin && folder === "Brand" && (
+        <Link href="/brand" className="card" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, textDecoration: "none", marginBottom: 18 }}>
+          <span><b style={{ fontWeight: 500 }}>The Heart of ROAR</b><span className="mut" style={{ display: "block" }}>Brand questions and answers</span></span><span>→</span>
+        </Link>
+      )}
       {groups ? groups.map((g) => (
         <div key={g} style={{ marginBottom: 26 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>

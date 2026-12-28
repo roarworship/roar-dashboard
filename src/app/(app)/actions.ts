@@ -1,6 +1,13 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { requireMe, requireAdmin } from "@/lib/me";
+import { openHeart } from "@/lib/heart";
+
+export async function startHeart() {
+  const { user, profile } = await requireMe();
+  redirect(await openHeart(user.id, profile.full_name || profile.email, profile.is_admin));
+}
 
 export async function addTask(form: FormData) {
   const me = await requireMe();
