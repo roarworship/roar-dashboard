@@ -123,8 +123,6 @@ export default async function Brand({ searchParams }: { searchParams: Promise<{ 
                       <summary><span>{q.kind === "text" && q.lead ? q.lead : q.q}</span><small>{rows.length} {rows.length === 1 ? "answer" : "answers"}</small></summary>
                       <Tally q={q} rows={rows} />
                       {rows.map((r, n) => <div className="ans" key={n}><p>{asText(r.a, q.kind === "rank")}</p><p className="by">{r.by}</p></div>)}
-                      {q.unnamed && !showUnnamed && <p className="mut" style={{ padding: "0 0 16px" }}>Answers with the name left off appear once {UNNAMED_MIN} people have finished.</p>}
-                      {q.unnamed && showUnnamed && v && <p className="mut" style={{ padding: "0 0 16px" }}>Answers with the name left off are under Everyone.</p>}
                     </details>
                   );
                 })}

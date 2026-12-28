@@ -18,7 +18,7 @@ type Kind =
   | { kind: "rank"; options: string[] }
   | { kind: "ssk" }
   | { kind: "person" };
-export type Question = { id: number; part: number; q: string; hint?: string; unnamed?: boolean; retired?: boolean } & Kind;
+export type Question = { id: number; part: number; q: string; hint?: string; retired?: boolean } & Kind;
 
 export const PARTS = ["Your Story", "Why We're Here", "Who We're For", "Who We Are", "How We Show Up", "One Last Thing"];
 
@@ -52,10 +52,10 @@ export const QUESTIONS: Question[] = [
   { id: 21, retired: true, part: 3, kind: "text", q: "Which Values Would We Protect Even if It Cost Us Money or Growth?" },
   { id: 22, retired: true, part: 4, kind: "text", q: "How Would You Explain ROAR to a Friend in One Sentence?" },
   { id: 23, part: 4, kind: "text", q: "What Do People Misunderstand About ROAR?" },
-  { id: 24, part: 4, kind: "text", unnamed: true, q: "Where Does What We Say Not Match What People Experience?" },
+  { id: 24, part: 4, kind: "text", q: "Where Does What We Say Not Match What People Experience?" },
   { id: 25, part: 4, kind: "text", q: "Which Brands, Ministries, or Artists Make You Feel What ROAR Should Feel Like, and Why?" },
   { id: 26, retired: true, part: 5, kind: "text", q: "It's Five Years From Now and ROAR Did Exactly What God Called It to Do. What Do You See?" },
-  { id: 27, retired: true, part: 5, kind: "ssk", unnamed: true, q: "What Is One Thing We Should Start, Stop, and Keep Doing?" },
+  { id: 27, retired: true, part: 5, kind: "ssk", q: "What Is One Thing We Should Start, Stop, and Keep Doing?" },
   { id: 28, part: 5, kind: "text", q: "Any Additional Thoughts?", hint: "Anything we didn't ask that we should know." },
 ];
 
@@ -85,7 +85,9 @@ export const personStepDone = (p: Person, i: number) => {
 const TEAM_IDS = [1, 2, 4, 9, 16, 19, 24, 28];
 export const questionsFor = (v: Version) => QUESTIONS.filter((q) => !q.retired && (v !== "team" || TEAM_IDS.includes(q.id)));
 
-/** Unnamed answers stay hidden until this many people have finished. */
+/** Every answer carries a name now. A few questions used to offer leaving it off, so drafts from then keep that promise. */
+const ONCE_UNNAMED = [23, 24, 27];
+/** Those unnamed answers stay hidden until this many people have finished. */
 export const UNNAMED_MIN = 3;
 export const MAX_TEXT = 6000;
 
@@ -126,8 +128,7 @@ export function cleanAnswers(v: Version, raw: unknown): Answers {
       a = [...new Set(list)].slice(0, q.kind === "pick" ? q.max : q.options.length);
     }
     const entry: Entry = { a };
-    // 23 used to offer this. A draft that chose it then keeps its promise.
-    if ((q.unnamed || q.id === 23) && e.unnamed === true) entry.unnamed = true;
+    if (ONCE_UNNAMED.includes(q.id) && e.unnamed === true) entry.unnamed = true;
     if (isAnswered(entry)) out[q.id] = entry;
   }
   return out;

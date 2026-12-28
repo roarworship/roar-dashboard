@@ -207,9 +207,6 @@ function Quiz({ version, token, initial, onSent }: Props & { onSent: () => void 
           <h1 ref={head} tabIndex={-1} id="q">{building ? step.q : q.q}</h1>
           {(building ? step.hint : q.hint) && <p>{building ? step.hint : q.hint}</p>}
           {building ? <Build sub={sub} p={person} set={(a) => set(q.id, { a })} /> : <Field q={q} e={answers[q.id]} set={(a) => set(q.id, { ...answers[q.id], a })} />}
-          {q.unnamed && (
-            <label className="un"><input type="checkbox" checked={!!answers[q.id]?.unnamed} onChange={(ev) => set(q.id, { a: answers[q.id]?.a ?? "", unnamed: ev.target.checked })} /><span>Leave my name off this answer</span></label>
-          )}
         </div>
       ) : (
         <div className="hc">
