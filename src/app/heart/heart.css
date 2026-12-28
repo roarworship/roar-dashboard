@@ -89,7 +89,7 @@
  .fig .pf .fam{transform:scale(.8);transform-origin:50% 6%}
  .hq.stage .rm:before{background:linear-gradient(0deg,#1f0800 44%,rgba(31,8,0,.2) 80%)}
  .hq.stage main{padding-top:calc(var(--figh) - 14px)}.hq.stage .hc{margin:0;padding-top:0;gap:14px}
- .hq.stage h1{font-size:min(24px,5.8vw)}
+ .hq.stage h1{font-size:min(22px,5.4vw)}
  .pk.two button{min-height:68px}
  .cw{width:100%;bottom:18px;padding:0 16px;gap:6px}.cw span{font-size:13px;padding:7px 12px}
 }

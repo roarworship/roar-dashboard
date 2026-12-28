@@ -65,7 +65,7 @@ export const PERSON_STEPS: { tab: string; q: string; hint?: string; trait: Trait
   { tab: "Who", q: "Picture One Person ROAR Is Made For", hint: "Build them one choice at a time.", trait: "who", max: 1, options: ["Woman", "Man"] },
   { tab: "Age", q: "How Old Are They?", trait: "age", max: 1, options: ["Under 18", "18 to 24", "25 to 34", "35 to 44", "45 and Up"] },
   { tab: "Life", q: "What Does Their Life Look Like?", hint: "Pick up to two.", trait: "life", max: 2, options: ["In High School", "In College", "Working", "Entrepreneur", "Creative", "In Ministry", "Between Jobs"] },
-  { tab: "Home", q: "What Is Their Relationship Status?", hint: "Pick what fits.", trait: "home", max: 2, options: ["Single", "Dating", "Married", "Raising Kids"] },
+  { tab: "Home", q: "What Is Their Relationship/Family Status?", hint: "Pick what fits.", trait: "home", max: 2, options: ["Single", "Dating", "Married", "Raising Kids"] },
   { tab: "Heart", q: "What Are They Carrying When They Walk In?", hint: "Pick up to three.", trait: "carry", max: 3, own: true, options: ["Burnout", "Grief", "Church Hurt", "Loneliness", "Doubt", "Anxiety", "Money Stress", "A Big Calling", "Hope"] },
 ];
 export const NOBODY: Person = { who: "", age: "", life: [], home: [], carry: [], name: "", need: "" };
