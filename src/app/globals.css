@@ -89,6 +89,7 @@
 .tk button.tkc{width:22px;height:22px;border-radius:50%;border:1.5px solid var(--tan);background:none;cursor:pointer;flex:none;padding:0;min-height:0}
 .tk button.tkc:hover{border-color:var(--olive);background:rgba(82,99,82,.15)}
 .tk .tt{flex:1;min-width:0;font-size:16px}
+.tkgo{flex:1;min-width:0;display:flex;align-items:center;gap:12px}.calm .tkgo .tt{font-size:17px}
 .tkf{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;margin-top:12px}.tkf select{width:auto}
 @media(max-width:600px){.tkf{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.tkf input{grid-column:1/-1}}
 .lightcal .cal{background:transparent;border-color:var(--line)}

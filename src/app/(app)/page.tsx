@@ -2,7 +2,8 @@ import Link from "next/link";
 import { requireMe, firstName } from "@/lib/me";
 import { teamList, announcements, shortDate } from "@/lib/data";
 import { eventImg, eventDate } from "@/lib/events";
-import { addTask, completeTask, ackAnnouncement } from "./actions";
+import { heartStatus } from "@/lib/heart";
+import { addTask, completeTask, ackAnnouncement, startHeart } from "./actions";
 
 type Task = { id: string; title: string; assignee: string; created_by: string; due_on: string | null; link: string | null };
 const PER = 5;
@@ -18,7 +19,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
   const isAdmin = me.profile.is_admin;
   const page = Math.max(0, Number((await searchParams).p || 0));
 
-  const [team, anns, { data: tasks }, { data: setup }, { data: nextEv }, { data: dated }, { data: myRsvps }, { data: calls }, { data: newLeads }, { data: datedAll }] = await Promise.all([
+  const [team, anns, { data: tasks }, { data: setup }, { data: nextEv }, { data: dated }, { data: myRsvps }, { data: calls }, { data: newLeads }, { data: datedAll }, heart] = await Promise.all([
     teamList(sb),
     announcements(sb, 3),
     sb.from("tasks").select("*").eq("assignee", me.user.id).is("done_at", null).order("due_on", { ascending: true, nullsFirst: false }).order("created_at"),
@@ -29,9 +30,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
     sb.from("prayer_requests").select("id, name").eq("assignee", me.user.id).eq("wants_call", true).eq("status", "To Call"),
     isAdmin ? sb.from("inquiries").select("id, org, stage").in("stage", ["Inquiry"]) : Promise.resolve({ data: null }),
     isAdmin ? sb.from("events").select("id, name, starts_on, kind").eq("status", "upcoming").not("starts_on", "is", null) : Promise.resolve({ data: null }),
+    heartStatus(me.user.id, me.profile.full_name),
   ]);
 
-  const items: { key: string; title: string; href?: string; id?: string }[] = [];
+  const items: { key: string; title: string; href?: string; id?: string; start?: string }[] = [];
+  if (heart !== "done") items.push({ key: "heart", title: "Fill Out The Heart of ROAR", start: heart === "new" ? "Begin" : "Continue" });
   const settingUp = (setup || []).filter((o) => !o.dates_done_at).length;
   if (isAdmin && settingUp) items.push({ key: "setup", title: `${settingUp} ${settingUp > 1 ? "people are" : "person is"} still setting up`, href: "/team" });
   for (const c of calls || []) items.push({ key: "call" + c.id, title: `Call ${c.name.split(" ")[0]} to pray`, href: "/community" });
@@ -63,8 +66,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
             <div className="tk" key={t.key}>
               {t.id ? (
                 <form action={completeTask.bind(null, t.id)}><button className="tkc" aria-label={`Mark "${t.title}" done`} /></form>
-              ) : <span style={{ width: 22 }} />}
-              {t.href ? <Link className="tt" href={t.href} style={{ textDecoration: "none" }}>{t.title}</Link> : <span className="tt">{t.title}</span>}
+              ) : !t.start && <span style={{ width: 22 }} />}
+              {t.start ? <form className="tkgo" action={startHeart}><span className="tt">{t.title}</span><button className="btn b-ol sbtn">{t.start}</button></form> : t.href ? <Link className="tt" href={t.href} style={{ textDecoration: "none" }}>{t.title}</Link> : <span className="tt">{t.title}</span>}
             </div>
           )) : <p className="mut">You&apos;re all caught up.</p>}
           <div className="tkbar">
