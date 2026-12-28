@@ -88,6 +88,7 @@
  .cv .btn{width:100%}.cv{padding-bottom:calc(30px + env(safe-area-inset-bottom))}
  .hq.stage{--figh:38dvh}.hq .fig{position:absolute;inset:72px 0 auto;width:auto;height:var(--figh)}
  .fig .pf{inset:0 auto auto 50%;height:calc(var(--figh)*1.3);max-width:none;transform:translateX(-50%);--e:linear-gradient(90deg,transparent,#000 5%,#000 95%,transparent),linear-gradient(0deg,transparent 22%,#000 46%);-webkit-mask-image:var(--e);mask-image:var(--e);-webkit-mask-composite:source-in;mask-composite:intersect}
+ .fig .pf .fam{transform:scale(.8);transform-origin:50% 6%}
  .hq.stage .rm:before{background:linear-gradient(0deg,#1f0800 44%,rgba(31,8,0,.2) 80%)}
  .hq.stage main{padding-top:calc(var(--figh) - 14px)}.hq.stage .hc{margin:0;padding-top:0;gap:14px}
  .pk.two button{min-height:68px}
