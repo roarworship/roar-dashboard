@@ -6,7 +6,8 @@ import type { Person } from "@/lib/brand";
 type P = Partial<Person>;
 const AGE: Record<string, string> = { "Under 18": "u18", "18 to 24": "a18", "25 to 34": "a25", "35 to 44": "a35", "45 and Up": "a45" };
 
-/** Photos of real people (Pexels License). Who and age choose the person, home can bring in a couple or a family. */
+/** Photos of people from Pexels and Unsplash. Who and age choose the person, and home can bring in a couple or a family.
+    The couples were made with AI from the same people: keep them inside this quiz. */
 export function picture(p: P) {
   if (!p.who) return "both";
   const age = AGE[p.age || ""] || "a25";
@@ -14,7 +15,7 @@ export function picture(p: P) {
   const pair = home("Married") || home("Dating");
   if (age !== "u18") {
     if (home("Raising Kids")) return pair ? "family" : p.who === "Man" ? "dad" : "mom";
-    if (pair) return age === "a45" ? "couple-a45" : "couple";
+    if (pair) return `couple-${age}`;
   }
   return `${p.who === "Man" ? "m" : "w"}-${age}`;
 }
